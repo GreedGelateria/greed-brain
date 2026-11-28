@@ -12,7 +12,7 @@ header h1{margin:0;font-size:1.2rem}header .sp{flex:1}header small{opacity:.85}
 main{max-width:980px;margin:auto;padding:16px}
 .box{background:#fff;border:1px solid #e3d8c2;border-radius:14px;padding:16px;margin-bottom:16px}
 h2{font-size:1.05rem;margin:0 0 12px;color:#2d4a22}
-.form{display:grid;grid-template-columns:2fr 2fr 1fr 1fr 1fr auto;gap:8px;align-items:end}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end}
 .negf{grid-template-columns:3fr auto auto}
 @media(max-width:760px){.form,.negf{grid-template-columns:1fr 1fr}.form .full,.negf>div{grid-column:1/-1}}
 label{font-size:.78rem;color:#5a6b52;display:block}
@@ -26,6 +26,7 @@ input,select{width:100%;padding:10px;border:1px solid #cfc5ae;border-radius:10px
 .top .nome{flex:1;min-width:200px}.nome b{font-size:1.05rem}
 .prezzo{font-size:1.6rem;font-weight:800;color:#2d4a22}.ok{color:#1b7a3a}
 .tag{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:20px;background:#eef3e8;color:#2d4a22;margin-left:4px;vertical-align:middle}
+.tag.x{background:#eee;color:#666}.sopra{opacity:.6}
 .tag.g{background:#f1ece0;color:#7a6520}.tag.r{background:#fbe9e7;color:#b23a2b}
 .muted{color:#777;font-size:.85rem}
 .azioni{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
@@ -47,13 +48,14 @@ details summary{cursor:pointer;color:#4a6b34;font-weight:600;margin-top:8px}
     <h2>Segui un prodotto</h2>
     <div class="form">
       <div><label>Sigla del modello</label><input id="fSigla" placeholder="es. QE85Q80D"></div>
+      <div><label>Altre sigle (facoltative)</label><input id="fAltre" placeholder="es. LH32OMDEBGBXEN"></div>
       <div class="full"><label>Descrizione (facoltativa)</label><input id="fDesc" placeholder="es. TV Samsung 85 pollici"></div>
       <div><label>Prezzo massimo €</label><input id="fPrezzo" type="number" inputmode="decimal" placeholder="1400"></div>
       <div><label>Per quanto tempo</label><select id="fDurata"><option value="7">1 settimana</option><option value="14">2 settimane</option><option value="30" selected>1 mese</option><option value="60">2 mesi</option><option value="90">3 mesi</option></select></div>
       <div><label>Per</label><select id="fPer"><option>Personale</option><option>GREED</option></select></div>
       <div class="full"><button class="b" id="bAggiungi" onclick="aggiungi()">Avvia ricerca</button></div>
     </div>
-    <div class="muted" style="margin-top:8px">Metti la sigla corta (es. <b>QE85Q80D</b>, non QE85Q80DATXZT): così trova tutte le varianti. Controllo automatico alle 8:00 e alle 19:00; la mail arriva a gelateriagreed@gmail.com solo se un negozio affidabile scende sotto il tuo prezzo.</div>
+    <div class="muted" style="margin-top:8px">Metti la sigla corta (es. <b>QE85Q80D</b>, non QE85Q80DATXZT): così trova tutte le varianti. Se il prodotto ha anche un codice lungo del produttore, mettilo in "Altre sigle". Controllo automatico alle 8:00 e alle 19:00; la mail arriva a gelateriagreed@gmail.com solo se un negozio affidabile scende sotto il tuo prezzo.</div>
     <div class="err" id="errForm"></div>
   </div>
   <div id="lista"></div>
@@ -102,17 +104,18 @@ function card(p) {
   const off = p.offerte || [];
   return `<div class="prod ${p.attivo ? '' : 'off'}">
     <div class="top"><div class="nome"><b>${esc(p.descrizione || p.sigla)}</b> <span class="tag ${p.per === 'GREED' ? 'g' : ''}">${esc(p.per || 'Personale')}</span><br>
-      <span class="muted">Sigla ${esc(p.sigla)} · soglia <b>${euro(p.prezzoMax)}</b> · ${p.attivo ? (giorniRest > 0 ? `ancora ${giorniRest} giorni (fino al ${giorno(p.scadenza)})` : 'ultimo giorno') : esc(p.nota || 'fermata')}</span><br>
+      <span class="muted">Sigla ${esc(p.sigla)}${p.altreSigle ? ' / ' + esc(p.altreSigle) : ''} · soglia <b>${euro(p.prezzoMax)}</b> · ${p.attivo ? (giorniRest > 0 ? `ancora ${giorniRest} giorni (fino al ${giorno(p.scadenza)})` : 'ultimo giorno') : esc(p.nota || 'fermata')}</span><br>
       <span class="muted">Ultimo controllo: ${p.ultimoControllo ? quando(p.ultimoControllo) : (p.attivo ? 'in corso…' : 'mai')}${p.minimo ? ` · minimo visto ${euro(p.minimo.prezzo)} (${esc(p.minimo.negozio)}, ${giorno(p.minimo.t)})` : ''}</span></div>
-      <div style="text-align:right">${m ? `<div class="prezzo ${sotto ? 'ok' : ''}">${euro(m.prezzo)}</div><div class="muted">${esc(m.negozio)}${sotto ? ' · <b class="ok">sotto soglia</b>' : ''}</div>` : `<div class="muted">${p.ultimoControllo ? 'Nessuna offerta affidabile trovata' : ''}</div>`}</div></div>
+      <div style="text-align:right">${m ? `<div class="prezzo ${sotto ? 'ok' : ''}">${euro(m.prezzo)}</div><div class="muted">${esc(m.negozio)}${sotto ? ' · <b class="ok">sotto soglia: mail inviata</b>' : `<br>sopra i tuoi ${euro(p.prezzoMax)}: nessuna mail`}</div>` : `<div class="muted">${p.ultimoControllo ? `Nessun negozio affidabile sotto i tuoi ${euro(p.prezzoMax)}` : ''}</div>`}</div></div>
     ${p.errore ? `<div class="err">⚠️ Errore nell'ultimo controllo: ${esc(p.errore)}</div>` : ''}
     ${spark(p.storico)}
-    ${off.length ? `<details ${p.attivo ? 'open' : ''}><summary>Offerte trovate (${off.length})</summary><table>${off.map(o => `<tr><td><b>${esc(o.negozio)}</b> ${BADGE[o.stato] || ''}
+    ${off.length ? `<details ${p.attivo ? 'open' : ''}><summary>Tutte le offerte trovate (${off.length}) · ${off.filter(o => o.prezzo <= p.prezzoMax && o.stato !== 'sospetto').length} sotto soglia</summary><table>${off.map(o => `<tr class="${o.prezzo > p.prezzoMax ? 'sopra' : ''}"><td><b>${esc(o.negozio)}</b> ${BADGE[o.stato] || ''}${o.prezzo > p.prezzoMax ? '<span class="tag x">sopra soglia</span>' : ''}
         ${o.stato !== 'fidato' ? `<div class="scelta" style="margin-top:4px"><a class="b b2" style="padding:6px 9px;font-size:.8rem;text-decoration:none" href="${tp(o.negozio)}" target="_blank" rel="noopener">⭐ Recensioni</a><button class="b" onclick="negozio('${esc(o.negozio)}','fidati')">✅ Affidabile</button><button class="b b3" onclick="negozio('${esc(o.negozio)}','bloccati')">🚫</button></div>` : ''}
         <div class="mini">${esc(o.titolo)}</div></td><td class="p">${euro(o.prezzo)}<br><a href="${esc(o.link)}" target="_blank" rel="noopener" style="color:#4a6b34;font-size:.82rem;font-weight:600">Apri →</a></td></tr>`).join('')}</table></details>` : ''}
     <div class="azioni">
       ${p.attivo ? `<button class="b" onclick="controlla('${p.id}',this)">🔄 Controlla ora</button>
       <button class="b b2" onclick="cambiaSoglia('${p.id}')">✏️ Cambia prezzo</button>
+      <button class="b b2" onclick="cambiaSigle('${p.id}')">🏷️ Altre sigle</button>
       <button class="b b2" onclick="prolunga('${p.id}')">⏩ +2 settimane</button>
       <button class="b b3" onclick="ferma('${p.id}')">⏹ Ferma</button>` :
       `<button class="b b2" onclick="riattiva('${p.id}')">▶️ Riattiva per 1 mese</button><button class="b b3" onclick="elimina('${p.id}')">🗑 Elimina</button>`}
@@ -127,10 +130,10 @@ async function aggiungi() {
   $('bAggiungi').disabled = true;
   try {
     const giorni = Number($('fDurata').value);
-    const ref = await db.collection('radar_prodotti').add({ sigla, descrizione: $('fDesc').value.trim(), prezzoMax: prezzo, per: $('fPer').value,
+    const ref = await db.collection('radar_prodotti').add({ sigla, altreSigle: $('fAltre').value.trim(), descrizione: $('fDesc').value.trim(), prezzoMax: prezzo, per: $('fPer').value,
       attivo: true, creato: Date.now(), scadenza: Date.now() + giorni * 864e5 });
     await db.collection('radar_comandi').add({ prodottoId: ref.id, t: Date.now() });
-    $('fSigla').value = $('fDesc').value = $('fPrezzo').value = '';
+    $('fSigla').value = $('fAltre').value = $('fDesc').value = $('fPrezzo').value = '';
   } catch (e) { $('errForm').textContent = errore(e); }
   $('bAggiungi').disabled = false;
 }
@@ -139,6 +142,11 @@ async function cambiaSoglia(id) {
   const p = PROD.find(x => x.id === id), v = prompt('Nuovo prezzo massimo (€):', p.prezzoMax); if (v == null) return;
   const n = Number(String(v).replace(',', '.')); if (!(n > 0)) return;
   await db.collection('radar_prodotti').doc(id).update({ prezzoMax: n, ultimoAvvisato: firebase.firestore.FieldValue.delete() });
+}
+async function cambiaSigle(id) {
+  const p = PROD.find(x => x.id === id), v = prompt('Altre sigle dello stesso prodotto (es. codice lungo del produttore), separate da virgola:', p.altreSigle || ''); if (v == null) return;
+  await db.collection('radar_prodotti').doc(id).update({ altreSigle: v.trim() });
+  await db.collection('radar_comandi').add({ prodottoId: id, t: Date.now() });
 }
 async function prolunga(id) { const p = PROD.find(x => x.id === id); await db.collection('radar_prodotti').doc(id).update({ scadenza: Math.max(p.scadenza, Date.now()) + 14 * 864e5 }); }
 async function ferma(id) { if (confirm('Fermo la ricerca? Resta tra le ricerche finite e puoi riattivarla.')) await db.collection('radar_prodotti').doc(id).update({ attivo: false, nota: 'Fermata da te' }); }
