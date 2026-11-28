@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar offerte · GREED</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#f7f5ef;color:#222}
+header{background:#2d4a22;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:1.2rem}header .sp{flex:1}header small{opacity:.85}
+main{max-width:980px;margin:auto;padding:16px}
+.box{background:#fff;border:1px solid #e3d8c2;border-radius:14px;padding:16px;margin-bottom:16px}
+h2{font-size:1.05rem;margin:0 0 12px;color:#2d4a22}
+.form{display:grid;grid-template-columns:2fr 2fr 1fr 1fr 1fr auto;gap:8px;align-items:end}
+.negf{grid-template-columns:3fr auto auto}
+@media(max-width:760px){.form,.negf{grid-template-columns:1fr 1fr}.form .full,.negf>div{grid-column:1/-1}}
+label{font-size:.78rem;color:#5a6b52;display:block}
+input,select{width:100%;padding:10px;border:1px solid #cfc5ae;border-radius:10px;font-size:1rem;background:#fff}
+.b{padding:10px 14px;border:none;border-radius:10px;background:#4a6b34;color:#fff;font-weight:700;cursor:pointer;font-size:.92rem;white-space:nowrap}
+.b2{background:#fff;color:#2d4a22;border:1px solid #4a6b34}.b3{background:#fff;color:#b23a2b;border:1px solid #d9a}
+.b:disabled{opacity:.5;cursor:default}
+.prod{border:1px solid #e3d8c2;border-radius:12px;padding:14px;margin-bottom:12px}
+.prod.off{opacity:.6}
+.top{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.top .nome{flex:1;min-width:200px}.nome b{font-size:1.05rem}
+.prezzo{font-size:1.6rem;font-weight:800;color:#2d4a22}.ok{color:#1b7a3a}
+.tag{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:20px;background:#eef3e8;color:#2d4a22;margin-left:4px;vertical-align:middle}
+.tag.g{background:#f1ece0;color:#7a6520}.tag.r{background:#fbe9e7;color:#b23a2b}
+.muted{color:#777;font-size:.85rem}
+.azioni{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.9rem}
+td{padding:7px 6px;border-top:1px solid #eee;vertical-align:top}td.p{text-align:right;white-space:nowrap;font-weight:700}
+td .mini{font-size:.75rem;color:#888}
+details summary{cursor:pointer;color:#4a6b34;font-weight:600;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#eef3e8;border-radius:20px;padding:5px 10px;margin:3px;font-size:.88rem}
+.chip.r{background:#fbe9e7}.chip button{border:none;background:none;cursor:pointer;font-size:1rem;color:#888;padding:0}
+.err{color:#b23a2b;font-size:.85rem;margin-top:6px}
+#login{display:none;text-align:center;padding:60px 16px}
+.spark{display:block;margin-top:6px}
+.scelta{display:flex;gap:4px}.scelta button{padding:6px 9px;font-size:.8rem}
+</style></head><body>
+<header><h1>📉 Radar offerte</h1><span class="sp"></span><small id="contatore"></small></header>
+<div id="login"><div class="box" style="max-width:420px;margin:auto"><h2>Accedi con l'account di Dario</h2><button class="b" onclick="accedi()">Accedi con Google</button><div class="err" id="errLogin"></div></div></div>
+<main id="app" style="display:none">
+  <div class="box">
+    <h2>Segui un prodotto</h2>
+    <div class="form">
+      <div><label>Sigla del modello</label><input id="fSigla" placeholder="es. QE85Q80D"></div>
+      <div class="full"><label>Descrizione (facoltativa)</label><input id="fDesc" placeholder="es. TV Samsung 85 pollici"></div>
+      <div><label>Prezzo massimo €</label><input id="fPrezzo" type="number" inputmode="decimal" placeholder="1400"></div>
+      <div><label>Per quanto tempo</label><select id="fDurata"><option value="7">1 settimana</option><option value="14">2 settimane</option><option value="30" selected>1 mese</option><option value="60">2 mesi</option><option value="90">3 mesi</option></select></div>
+      <div><label>Per</label><select id="fPer"><option>Personale</option><option>GREED</option></select></div>
+      <div class="full"><button class="b" id="bAggiungi" onclick="aggiungi()">Avvia ricerca</button></div>
+    </div>
+    <div class="muted" style="margin-top:8px">Metti la sigla corta (es. <b>QE85Q80D</b>, non QE85Q80DATXZT): così trova tutte le varianti. Controllo automatico alle 8:00 e alle 19:00; la mail arriva a gelateriagreed@gmail.com solo se un negozio affidabile scende sotto il tuo prezzo.</div>
+    <div class="err" id="errForm"></div>
+  </div>
+  <div id="lista"></div>
+  <div class="box">
+    <h2>Negozi</h2>
+    <div class="muted">✅ <b>Affidabili</b>: possono far partire la mail, anche con sconti forti.</div>
+    <div id="fidati" style="margin:6px 0 12px"></div>
+    <div class="muted">🚫 <b>Bloccati</b>: ignorati sempre.</div>
+    <div id="bloccati" style="margin:6px 0 12px"></div>
+    <div class="form negf">
+      <div><label>Nome del negozio (come appare nelle offerte)</label><input id="fNeg" placeholder="es. Bpm Power"></div>
+      <button class="b" onclick="negozio(document.getElementById('fNeg').value,'fidati')">✅ Affidabile</button>
+      <button class="b b3" onclick="negozio(document.getElementById('fNeg').value,'bloccati')">🚫 Blocca</button>
+    </div>
+    <div class="muted" style="margin-top:8px">I negozi non in lista compaiono nelle offerte come "da valutare", con il link alle recensioni: se ti convincono, premi ✅ e da quel momento contano. Se un negozio fuori lista ha un prezzo molto più basso degli altri (oltre il 35% in meno), viene segnato come <b>sospetto</b> e non ti avvisa mai.</div>
+  </div>
+</main>
+<script>
+const FIDATI_BASE = ['amazon.it', 'samsung', 'mediaworld', 'unieuro', 'euronics', 'expert', 'comet', 'trony', 'monclick', 'eprice', 'apple', 'ikea', 'leroy merlin', 'decathlon'];
+let db, PROD = [], CFG = { fidati: [], bloccati: [] };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const euro = n => n == null ? '—' : Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const quando = t => t ? new Date(t).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'mai';
+const giorno = t => new Date(t).toLocaleDateString('it-IT', { day: '2-digit', month: 'short' });
+const tp = n => 'https://it.trustpilot.com/search?query=' + encodeURIComponent(n);
+const BADGE = { fidato: '<span class="tag">✅ affidabile</span>', da_valutare: '<span class="tag g">da valutare</span>', sospetto: '<span class="tag r">⚠️ sospetto</span>' };
+
+function spark(st) {
+  if (!st || st.length < 2) return '';
+  const W = 260, H = 44, ps = st.map(x => x.p), mn = Math.min(...ps), mx = Math.max(...ps), r = mx - mn || 1;
+  const pts = st.map((x, i) => `${(i / (st.length - 1) * W).toFixed(1)},${(H - 4 - (x.p - mn) / r * (H - 8)).toFixed(1)}`).join(' ');
+  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#4a6b34" stroke-width="2" points="${pts}"/></svg><div class="mini muted">Andamento del miglior prezzo affidabile: da ${euro(st[0].p)} a ${euro(st[st.length - 1].p)} · minimo ${euro(mn)}</div>`;
+}
+
+function render() {
+  const att = PROD.filter(p => p.attivo).sort((a, b) => b.creato - a.creato), fin = PROD.filter(p => !p.attivo).sort((a, b) => b.creato - a.creato);
+  $('lista').innerHTML = `<div class="box"><h2>Prodotti seguiti (${att.length})</h2>${att.length ? att.map(card).join('') : '<div class="muted">Nessun prodotto: aggiungine uno qui sopra.</div>'}
+    ${fin.length ? `<details><summary>Ricerche finite (${fin.length})</summary>${fin.map(card).join('')}</details>` : ''}</div>`;
+  $('fidati').innerHTML = CFG.fidati.map(n => `<span class="chip">${esc(n)}<button title="Togli" onclick="togli('${esc(n)}','fidati')">×</button></span>`).join('') || '<span class="muted">nessuno</span>';
+  $('bloccati').innerHTML = CFG.bloccati.map(n => `<span class="chip r">${esc(n)}<button title="Togli" onclick="togli('${esc(n)}','bloccati')">×</button></span>`).join('') || '<span class="muted">nessuno</span>';
+}
+
+function card(p) {
+  const m = p.migliore, sotto = m && m.prezzo <= p.prezzoMax, giorniRest = Math.ceil((p.scadenza - Date.now()) / 864e5);
+  const off = p.offerte || [];
+  return `<div class="prod ${p.attivo ? '' : 'off'}">
+    <div class="top"><div class="nome"><b>${esc(p.descrizione || p.sigla)}</b> <span class="tag ${p.per === 'GREED' ? 'g' : ''}">${esc(p.per || 'Personale')}</span><br>
+      <span class="muted">Sigla ${esc(p.sigla)} · soglia <b>${euro(p.prezzoMax)}</b> · ${p.attivo ? (giorniRest > 0 ? `ancora ${giorniRest} giorni (fino al ${giorno(p.scadenza)})` : 'ultimo giorno') : esc(p.nota || 'fermata')}</span><br>
+      <span class="muted">Ultimo controllo: ${p.ultimoControllo ? quando(p.ultimoControllo) : (p.attivo ? 'in corso…' : 'mai')}${p.minimo ? ` · minimo visto ${euro(p.minimo.prezzo)} (${esc(p.minimo.negozio)}, ${giorno(p.minimo.t)})` : ''}</span></div>
+      <div style="text-align:right">${m ? `<div class="prezzo ${sotto ? 'ok' : ''}">${euro(m.prezzo)}</div><div class="muted">${esc(m.negozio)}${sotto ? ' · <b class="ok">sotto soglia</b>' : ''}</div>` : `<div class="muted">${p.ultimoControllo ? 'Nessuna offerta affidabile trovata' : ''}</div>`}</div></div>
+    ${p.errore ? `<div class="err">⚠️ Errore nell'ultimo controllo: ${esc(p.errore)}</div>` : ''}
+    ${spark(p.storico)}
+    ${off.length ? `<details ${p.attivo ? 'open' : ''}><summary>Offerte trovate (${off.length})</summary><table>${off.map(o => `<tr><td><b>${esc(o.negozio)}</b> ${BADGE[o.stato] || ''}
+        ${o.stato !== 'fidato' ? `<div class="scelta" style="margin-top:4px"><a class="b b2" style="padding:6px 9px;font-size:.8rem;text-decoration:none" href="${tp(o.negozio)}" target="_blank" rel="noopener">⭐ Recensioni</a><button class="b" onclick="negozio('${esc(o.negozio)}','fidati')">✅ Affidabile</button><button class="b b3" onclick="negozio('${esc(o.negozio)}','bloccati')">🚫</button></div>` : ''}
+        <div class="mini">${esc(o.titolo)}</div></td><td class="p">${euro(o.prezzo)}<br><a href="${esc(o.link)}" target="_blank" rel="noopener" style="color:#4a6b34;font-size:.82rem;font-weight:600">Apri →</a></td></tr>`).join('')}</table></details>` : ''}
+    <div class="azioni">
+      ${p.attivo ? `<button class="b" onclick="controlla('${p.id}',this)">🔄 Controlla ora</button>
+      <button class="b b2" onclick="cambiaSoglia('${p.id}')">✏️ Cambia prezzo</button>
+      <button class="b b2" onclick="prolunga('${p.id}')">⏩ +2 settimane</button>
+      <button class="b b3" onclick="ferma('${p.id}')">⏹ Ferma</button>` :
+      `<button class="b b2" onclick="riattiva('${p.id}')">▶️ Riattiva per 1 mese</button><button class="b b3" onclick="elimina('${p.id}')">🗑 Elimina</button>`}
+    </div></div>`;
+}
+
+async function aggiungi() {
+  const sigla = $('fSigla').value.trim(), prezzo = Number(String($('fPrezzo').value).replace(',', '.'));
+  $('errForm').textContent = '';
+  if (sigla.replace(/[^a-z0-9]/gi, '').length < 4) { $('errForm').textContent = 'Scrivi la sigla del modello (almeno 4 caratteri).'; return; }
+  if (!(prezzo > 0)) { $('errForm').textContent = 'Scrivi il prezzo massimo che ti interessa.'; return; }
+  $('bAggiungi').disabled = true;
+  try {
+    const giorni = Number($('fDurata').value);
+    const ref = await db.collection('radar_prodotti').add({ sigla, descrizione: $('fDesc').value.trim(), prezzoMax: prezzo, per: $('fPer').value,
+      attivo: true, creato: Date.now(), scadenza: Date.now() + giorni * 864e5 });
+    await db.collection('radar_comandi').add({ prodottoId: ref.id, t: Date.now() });
+    $('fSigla').value = $('fDesc').value = $('fPrezzo').value = '';
+  } catch (e) { $('errForm').textContent = errore(e); }
+  $('bAggiungi').disabled = false;
+}
+async function controlla(id, b) { b.disabled = true; b.textContent = '⏳ Sto controllando…'; try { await db.collection('radar_comandi').add({ prodottoId: id, t: Date.now() }); } catch (e) { alert(errore(e)); } setTimeout(() => render(), 20000); }
+async function cambiaSoglia(id) {
+  const p = PROD.find(x => x.id === id), v = prompt('Nuovo prezzo massimo (€):', p.prezzoMax); if (v == null) return;
+  const n = Number(String(v).replace(',', '.')); if (!(n > 0)) return;
+  await db.collection('radar_prodotti').doc(id).update({ prezzoMax: n, ultimoAvvisato: firebase.firestore.FieldValue.delete() });
+}
+async function prolunga(id) { const p = PROD.find(x => x.id === id); await db.collection('radar_prodotti').doc(id).update({ scadenza: Math.max(p.scadenza, Date.now()) + 14 * 864e5 }); }
+async function ferma(id) { if (confirm('Fermo la ricerca? Resta tra le ricerche finite e puoi riattivarla.')) await db.collection('radar_prodotti').doc(id).update({ attivo: false, nota: 'Fermata da te' }); }
+async function riattiva(id) { await db.collection('radar_prodotti').doc(id).update({ attivo: true, scadenza: Date.now() + 30 * 864e5, nota: firebase.firestore.FieldValue.delete(), ultimoAvvisato: firebase.firestore.FieldValue.delete() }); await db.collection('radar_comandi').add({ prodottoId: id, t: Date.now() }); }
+async function elimina(id) { if (confirm('Elimino definitivamente questa ricerca e il suo storico?')) await db.collection('radar_prodotti').doc(id).delete(); }
+async function negozio(nome, lista) {
+  nome = String(nome || '').trim(); if (!nome) return;
+  const altra = lista === 'fidati' ? 'bloccati' : 'fidati', low = s => s.toLowerCase();
+  const c = { fidati: CFG.fidati.slice(), bloccati: CFG.bloccati.slice() };
+  c[altra] = c[altra].filter(x => low(x) !== low(nome));
+  if (!c[lista].some(x => low(x) === low(nome))) c[lista].push(nome);
+  try { await db.doc('radar_negozi/config').set(c); $('fNeg').value = ''; } catch (e) { alert(errore(e)); }
+}
+async function togli(nome, lista) { const c = { fidati: CFG.fidati.slice(), bloccati: CFG.bloccati.slice() }; c[lista] = c[lista].filter(x => x !== nome); await db.doc('radar_negozi/config').set(c); }
+function errore(e) { return /permission/i.test(e.code || e.message) ? 'Il database non dà il permesso di scrivere in radar_prodotti / radar_comandi / radar_negozi: vanno aggiunte alle regole Firestore.' : (e.message || String(e)); }
+
+function avvia() {
+  firebase.initializeApp({ apiKey: "AIzaSyBwAZb_A3IjPv7iL0cLhVnWO-Cuw_DD5g4", authDomain: "club-greed.firebaseapp.com", projectId: "club-greed", appId: "1:704669833762:web:917f4c7b104bc8ad39087b" }, 'offerte');
+  const app = firebase.app('offerte'); db = app.firestore();
+  app.auth().onAuthStateChanged(u => {
+    const ok = u && u.email === 'gelateriagreed@gmail.com';
+    $('login').style.display = ok ? 'none' : 'block'; $('app').style.display = ok ? 'block' : 'none';
+    if (u && !ok) { $('errLogin').textContent = 'Questa pagina è solo per l\'account di Dario.'; app.auth().signOut(); }
+    if (!ok) return;
+    db.collection('radar_prodotti').onSnapshot(s => { PROD = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, e => { $('lista').innerHTML = `<div class="box err">${esc(errore(e))}</div>`; });
+    db.doc('radar_negozi/config').onSnapshot(d => { if (!d.exists) { db.doc('radar_negozi/config').set({ fidati: FIDATI_BASE, bloccati: [] }).catch(() => {}); return; } CFG = { fidati: d.data().fidati || [], bloccati: d.data().bloccati || [] }; render(); }, () => {});
+    db.doc('radar_negozi/stato').onSnapshot(d => { const x = d.exists && d.data(); $('contatore').textContent = x && x.rimaste != null ? `Ricerche rimaste questo mese: ${x.rimaste}${x.mese ? ' su ' + x.mese : ''}` : ''; }, () => {});
+  });
+  window.accedi = () => { const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account', login_hint: 'gelateriagreed@gmail.com' }); app.auth().signInWithPopup(p).catch(e => { $('errLogin').textContent = e.message; }); };
+}
+if (!window.__PROVA) avvia();
+</script></body></html>
