@@ -55,13 +55,13 @@ details summary{cursor:pointer;color:#4a6b34;font-weight:600;margin-top:8px}
       <div><label>Per</label><select id="fPer"><option>Personale</option><option>GREED</option></select></div>
       <div class="full"><button class="b" id="bAggiungi" onclick="aggiungi()">Avvia ricerca</button></div>
     </div>
-    <div class="muted" style="margin-top:8px">Metti la sigla corta (es. <b>QE85Q80D</b>, non QE85Q80DATXZT): così trova tutte le varianti. Se il prodotto ha anche un codice lungo del produttore, mettilo in "Altre sigle". Controllo automatico alle 8:00 e alle 19:00; la mail arriva a gelateriagreed@gmail.com solo se un negozio affidabile scende sotto il tuo prezzo.</div>
+    <div class="muted" style="margin-top:8px">Metti la sigla corta (es. <b>QE85Q80D</b>, non QE85Q80DATXZT): così trova tutte le varianti. Se il prodotto ha anche un codice lungo del produttore, mettilo in "Altre sigle". Controllo automatico alle 8:00 e alle 19:00; la mail arriva a gelateriagreed@gmail.com solo quando un'offerta scende sotto il tuo prezzo (mai dai negozi sospetti o bloccati).</div>
     <div class="err" id="errForm"></div>
   </div>
   <div id="lista"></div>
   <div class="box">
     <h2>Negozi</h2>
-    <div class="muted">✅ <b>Affidabili</b>: possono far partire la mail, anche con sconti forti.</div>
+    <div class="muted">✅ <b>Affidabili</b>: contano sempre, anche con sconti forti. I negozi non in lista ("da valutare") fanno partire la mail con l'avviso di controllare le recensioni.</div>
     <div id="fidati" style="margin:6px 0 12px"></div>
     <div class="muted">🚫 <b>Bloccati</b>: ignorati sempre.</div>
     <div id="bloccati" style="margin:6px 0 12px"></div>
@@ -70,7 +70,7 @@ details summary{cursor:pointer;color:#4a6b34;font-weight:600;margin-top:8px}
       <button class="b" onclick="negozio(document.getElementById('fNeg').value,'fidati')">✅ Affidabile</button>
       <button class="b b3" onclick="negozio(document.getElementById('fNeg').value,'bloccati')">🚫 Blocca</button>
     </div>
-    <div class="muted" style="margin-top:8px">I negozi non in lista compaiono nelle offerte come "da valutare", con il link alle recensioni: se ti convincono, premi ✅ e da quel momento contano. Se un negozio fuori lista ha un prezzo molto più basso degli altri (oltre il 35% in meno), viene segnato come <b>sospetto</b> e non ti avvisa mai.</div>
+    <div class="muted" style="margin-top:8px">I negozi non in lista compaiono nelle offerte come "da valutare", con il link alle recensioni: se ti convincono, premi ✅ e da quel momento contano. Se un negozio fuori lista ha un prezzo molto più basso degli altri (oltre il 35% in meno), viene segnato come <b>sospetto</b> e non ti avvisa mai. Ogni controllo usa 1–3 ricerche (Google raggruppa più negozi in una scheda e il radar la apre).</div>
   </div>
 </main>
 <script>
@@ -100,13 +100,13 @@ function render() {
 }
 
 function card(p) {
-  const m = p.migliore, sotto = m && m.prezzo <= p.prezzoMax, giorniRest = Math.ceil((p.scadenza - Date.now()) / 864e5);
+  const m = (p.offerte || []).find(o => o.stato !== 'sospetto') || null, sotto = m && m.prezzo <= p.prezzoMax, giorniRest = Math.ceil((p.scadenza - Date.now()) / 864e5);
   const off = p.offerte || [];
   return `<div class="prod ${p.attivo ? '' : 'off'}">
     <div class="top"><div class="nome"><b>${esc(p.descrizione || p.sigla)}</b> <span class="tag ${p.per === 'GREED' ? 'g' : ''}">${esc(p.per || 'Personale')}</span><br>
       <span class="muted">Sigla ${esc(p.sigla)}${p.altreSigle ? ' / ' + esc(p.altreSigle) : ''} · soglia <b>${euro(p.prezzoMax)}</b> · ${p.attivo ? (giorniRest > 0 ? `ancora ${giorniRest} giorni (fino al ${giorno(p.scadenza)})` : 'ultimo giorno') : esc(p.nota || 'fermata')}</span><br>
       <span class="muted">Ultimo controllo: ${p.ultimoControllo ? quando(p.ultimoControllo) : (p.attivo ? 'in corso…' : 'mai')}${p.minimo ? ` · minimo visto ${euro(p.minimo.prezzo)} (${esc(p.minimo.negozio)}, ${giorno(p.minimo.t)})` : ''}</span></div>
-      <div style="text-align:right">${m ? `<div class="prezzo ${sotto ? 'ok' : ''}">${euro(m.prezzo)}</div><div class="muted">${esc(m.negozio)}${sotto ? ' · <b class="ok">sotto soglia: mail inviata</b>' : `<br>sopra i tuoi ${euro(p.prezzoMax)}: nessuna mail`}</div>` : `<div class="muted">${p.ultimoControllo ? `Nessun negozio affidabile sotto i tuoi ${euro(p.prezzoMax)}` : ''}</div>`}</div></div>
+      <div style="text-align:right">${m ? `<div class="prezzo ${sotto ? 'ok' : ''}">${euro(m.prezzo)}</div><div class="muted">${esc(m.negozio)}${m.stato === 'fidato' ? '' : ' (da valutare)'}${sotto ? ' · <b class="ok">sotto soglia: mail inviata</b>' : `<br>sopra i tuoi ${euro(p.prezzoMax)}: nessuna mail`}</div>` : `<div class="muted">${p.ultimoControllo ? 'Nessuna offerta trovata' : ''}</div>`}</div></div>
     ${p.errore ? `<div class="err">⚠️ Errore nell'ultimo controllo: ${esc(p.errore)}</div>` : ''}
     ${spark(p.storico)}
     ${off.length ? `<details ${p.attivo ? 'open' : ''}><summary>Tutte le offerte trovate (${off.length}) · ${off.filter(o => o.prezzo <= p.prezzoMax && o.stato !== 'sospetto').length} sotto soglia</summary><table>${off.map(o => `<tr class="${o.prezzo > p.prezzoMax ? 'sopra' : ''}"><td><b>${esc(o.negozio)}</b> ${BADGE[o.stato] || ''}${o.prezzo > p.prezzoMax ? '<span class="tag x">sopra soglia</span>' : ''}
