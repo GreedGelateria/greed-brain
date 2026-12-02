@@ -107,7 +107,9 @@ const PROGRAMMI = [
 const EMAIL = { 'gelateriagreed@gmail.com':'admin', 'team.greedfrascati@gmail.com':'staff' };
 let RUOLO = null, POST = null;
 const NOMI_POST = { banco:'🛒 Banco (Tablet)', laboratorio:'👨‍🍳 Laboratorio', ufficio:'🏢 Ufficio' };
-const visibili = () => PROGRAMMI.filter(p => p.r.includes(RUOLO)
+// Telefono o tablet: i programmi installati sul PC (localhost) lì non esistono, quindi non si mostrano
+const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const visibili = () => PROGRAMMI.filter(p => p.r.includes(RUOLO) && !(p.pc && MOBILE)
   && (RUOLO === 'admin' ? (!p.pc || p.pc === POST) : (p.post || []).includes(POST)));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
