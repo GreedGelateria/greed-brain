@@ -369,6 +369,32 @@ async function salvaPar() {
 }
 
 // ── AVVIO ──
+// Dic 2026: in laboratorio si usano solo proteine del pisello, non più del riso.
+// Corregge una volta le ricette su Firebase (le leggono anche gestionale del laboratorio e bilanciatore).
+const RE_RISO = /^proteine\s+(del|di)\s+riso\b/i, PISELLO = 'Proteine del Pisello';
+let _risoFatto = false;
+async function risoInPisello() {
+  if (_risoFatto) return;
+  const da = RIC.filter(r => (r.ingredienti || []).some(i => RE_RISO.test(String(i.nome || '').trim())));
+  if (!da.length) return;
+  _risoFatto = true;
+  const errori = [];
+  for (const r of da) {
+    const ing = [];
+    (r.ingredienti || []).forEach(i => {
+      const nome = RE_RISO.test(String(i.nome || '').trim()) ? PISELLO : i.nome;
+      const gia = ing.find(x => String(x.nome).toLowerCase() === String(nome).toLowerCase());
+      if (gia && nome === PISELLO) gia.d = Math.round(((+gia.d || 0) + (+i.d || 0)) * 100) / 100;
+      else ing.push({ ...i, nome });
+    });
+    const agg = { ingredienti: ing, _ts: Date.now(), _da: 'libro' };
+    if (typeof r.lista_ing === 'string' && /proteine\s+(del|di)\s+riso/i.test(r.lista_ing)) agg.lista_ing = r.lista_ing.replace(/proteine\s+(del|di)\s+riso/gi, 'proteine del pisello');
+    try { await db.collection('ricette_lab').doc(r.id).set(agg, { merge: true }); }
+    catch (e) { errori.push(r.nome + ': ' + e.message); }
+  }
+  console.log('[ricette] proteine del riso → pisello:', da.length - errori.length, 'ricette');
+  if (errori.length) alert('Proteine del riso → pisello: non salvate ' + errori.length + ' ricette.\n' + errori.join('\n'));
+}
 function avvia() {
   firebase.initializeApp({ apiKey:"AIzaSyBwAZb_A3IjPv7iL0cLhVnWO-Cuw_DD5g4", authDomain:"club-greed.firebaseapp.com", projectId:"club-greed", appId:"1:704669833762:web:917f4c7b104bc8ad39087b" }, 'libro');
   const app = firebase.app('libro'); db = app.firestore();
@@ -380,7 +406,7 @@ function avvia() {
     DARIO = u.email === 'gelateriagreed@gmail.com';
     document.getElementById('chi').textContent = DARIO ? 'Dario' : 'Banco';
     const h = (location.hash || '').slice(1); if (DARIO && ['schede', 'ingredienti', 'parametri'].includes(h)) { VISTA = h; SOLO_VETRINA = h !== 'schede'; }
-    db.collection('ricette_lab').onSnapshot(s => { RIC = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.nome && !r.eliminata); render(); }, e => { document.getElementById('vista').innerHTML = '<div class="box" style="color:#a33">⚠️ ' + esc(e.message) + '</div>'; });
+    db.collection('ricette_lab').onSnapshot(s => { RIC = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.nome && !r.eliminata); render(); if (DARIO) risoInPisello(); }, e => { document.getElementById('vista').innerHTML = '<div class="box" style="color:#a33">⚠️ ' + esc(e.message) + '</div>'; });
     db.collection('ingredienti_composti').onSnapshot(s => { COMP = {}; s.forEach(d => COMP[d.id] = d.data()); render(); }, () => {});
     db.collection('config').doc('gusti').onSnapshot(s => { VETRINA = ((s.exists && s.data().lista) || []).filter(g => g && (g.a || g.attivo) && g.n).map(g => g.n); render(); }, () => {});
     if (DARIO) {
